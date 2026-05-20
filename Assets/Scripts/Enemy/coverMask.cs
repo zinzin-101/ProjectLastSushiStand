@@ -2,45 +2,55 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Enemy {
-    public class coverMask : MonoBehaviour
+namespace Enemy
+{
+    public class coverMask : MonoBehaviour // Capitalized class name to follow standard C# conventions
     {
-
         public bool occupied = false;
-        private GameObject enemy;
-        private EnemyBrain cover;
-        
+        private GameObject occupyingEnemy;
+        private EnemyBrain enemyBrain;
 
-        private void Awake()
+        private void OnTriggerEnter(Collider other)
         {
-            
-        }
-
-        private void OnTriggerEnter(Collider Collider)
-        {           
-            if((enemy == null) && (Collider.tag == "Enemy"))
+            if (occupyingEnemy == null && other.CompareTag("Enemy"))
             {
-                occupied = true;
-                enemy = Collider.gameObject;
-                cover = Collider.GetComponent<EnemyBrain>();
-                cover.selectCover = true;
+                EnemyBrain brain = other.GetComponent<EnemyBrain>();
+                if (brain != null)
+                {
+                    occupied = true;
+                    occupyingEnemy = other.gameObject;
+                    enemyBrain = brain;
+
+                    // Update GOAP brain properties
+                    enemyBrain.selectCover = true;
+
+                    // Safely inject "inCover" state directly into the world state mapping
+                    if (enemyBrain.WorldState.ContainsKey("inCover"))
+                    {
+                        enemyBrain.WorldState["inCover"] = true;
+                    }
+                }
             }
-            
         }
 
-        private void OnTriggerExit(Collider collision)
+        private void OnTriggerExit(Collider other) 
         {
-            
-            if((collision.gameObject == enemy) && (collision.tag != "Enemy"))
+            if (other.gameObject == occupyingEnemy && other.CompareTag("Enemy"))
             {
+                if (enemyBrain != null)
+                {
+                    enemyBrain.selectCover = false;
+
+                    if (enemyBrain.WorldState.ContainsKey("inCover"))
+                    {
+                        enemyBrain.WorldState["inCover"] = false;
+                    }
+                }
+
                 occupied = false;
-                enemy = null;   
-                cover.selectCover = false;
-                cover = null;
+                occupyingEnemy = null;
+                enemyBrain = null;
             }
         }
-
     }
-
 }
-

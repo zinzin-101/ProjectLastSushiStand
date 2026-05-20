@@ -1,262 +1,191 @@
-
 using System.Collections;
 using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
-using UnityEngine.AI;
-using UnityEngine.SocialPlatforms;
-using UnityEngine.UIElements;
 
 namespace Enemy
 {
     public class EnemyBrain : MonoBehaviour
     {
-        [SerializeField] private GameObject player;
-        private EnemyRef enemyRef;
-        [SerializeField] private float shootingDistance = 8;
-        [SerializeField] private float followDistance = 0;
-        [SerializeField] private float viewDistance = 0;
-        private bool seePlayer;
-        private float pathUpdataDeadline;
-        private EnemyShooter enemyShooter;
-        private Cover cover;
-        private Transform targetCover;
-        [SerializeField] private float coverDistance;
-        [SerializeField] private bool useCover = false;
-        private float onCover;
-        private Transform coverPos;
-        [HideInInspector] public Vector3 enemyDirection;
-        private Vector3 coverMask;
-        private EnemyDirection direction;
+        [Header("References")]
+        public GameObject player;
+        public EnemyRef enemyRef;
+        public EnemyShooter enemyShooter;
+        public EnemyDirection direction;
+        public ListCover coverList;
+        public Transform center;
 
-        private ListCover coverList;
-        private Cover ThisCover;
-        private bool inRange;
+        [Header("Sensory Settings")]
+        [SerializeField] public float shootingDistance = 8f;
+        [SerializeField] public float followDistance = 0f;
+        [SerializeField] public float viewDistance = 0f;
+        [SerializeField] public float maxFollowTime = 3f;
+        [SerializeField] public int speedMovement = 8;
+        [SerializeField] public bool useCover = false;
 
-        private Vector3 enemyPosition;
-        [HideInInspector] public bool selectCover;
-        [SerializeField] private Transform center;
-        [SerializeField] private float maxFollowTime;
+        // GOAP State Tracking
+        public Dictionary<string, bool> WorldState { get; private set; } = new Dictionary<string, bool>();
+        public Dictionary<string, bool> Goals { get; private set; } = new Dictionary<string, bool>();
+
+        [HideInInspector] public Transform targetCover;
+        [HideInInspector] public Vector3 coverMask;
+        [HideInInspector] public bool selectCover = false;
+
         private float followTime;
-        [SerializeField] private int speedMovement = 8;
-        bool check = true;
+        private List<GOAPAction> availableActions = new List<GOAPAction>();
+        private Queue<GOAPAction> currentPlan = new Queue<GOAPAction>();
+        private GOAPAction currentAction;
 
+        // Explicit Real A* GOAP Planner Instance
+        private GOAPPlanner planner = new GOAPPlanner();
 
         private void Awake()
         {
             enemyRef = GetComponent<EnemyRef>();
             enemyShooter = GetComponentInChildren<EnemyShooter>();
-            cover = FindObjectOfType<Cover>();
-            coverList = FindAnyObjectByType<ListCover>();
-            PlayerMovement playerScript = FindFirstObjectByType<PlayerMovement>();
-            player = playerScript.gameObject;
             direction = GetComponentInChildren<EnemyDirection>();
+            coverList = FindAnyObjectByType<ListCover>();
+
+            PlayerMovement playerScript = FindFirstObjectByType<PlayerMovement>();
+            if (playerScript != null) player = playerScript.gameObject;
+
+            // Automatically look for all GOAP action components configured on this GameObject
+            availableActions.AddRange(GetComponents<GOAPAction>());
+
+            // Initialize World State Keys to prevent KeyNotFound exceptions during validation loops
+            WorldState["seePlayer"] = false;
+            WorldState["inShootingRange"] = false;
+            WorldState["inCover"] = false;
+            WorldState["useCoverConfig"] = useCover;
+            WorldState["playerDead"] = false;
         }
 
         private void Start()
         {
             enemyRef.agent.speed = speedMovement;
+
+            // Define our foundational ultimate motivation
+            Goals.Add("playerDead", true);
         }
 
         private void FixedUpdate()
         {
-            if (isPlayerNear())
+            UpdateSensoryState();
+
+            // ==========================================
+            // EXECUTION STEP
+            // ==========================================
+            if (currentAction != null)
             {
-                inRange = Vector3.Distance(transform.position, player.transform.position) <= followDistance;
-                if (inRange)
+                // Real-time verification check: Did a precondition change or break mid-action?
+                foreach (var pre in currentAction.Preconditions)
                 {
-                    followTime = maxFollowTime;
+                    if (WorldState.ContainsKey(pre.Key) && WorldState[pre.Key] != pre.Value)
+                    {
+                        Debug.LogWarning($"Precondition '{pre.Key}' broke for {currentAction.GetType().Name}! Dropping plan to recalculate.");
+                        CancelCurrentPlan();
+                        return;
+                    }
                 }
 
-                followTime -= Time.deltaTime;
-                if (player != null && cover != null && coverList != null)
+                // Execute current action chunk. Returns true when action successfully concludes.
+                if (currentAction.Execute(this))
                 {
-                    if (selectCover == false)
+                    currentAction.ResetAction();
+
+                    // Pull up next action if steps remain in the sequence chain
+                    if (currentPlan.Count > 0)
                     {
-                        SelectCover();
-                    }
-
-                    inRange = Vector3.Distance(transform.position, player.transform.position) <= shootingDistance;
-                    //Debug.Log("Distance" + Vector3.Distance(transform.position, player.transform.position));
-                    if (inRange)
-                    {
-
-                        if ((coverDistance <= shootingDistance) && (useCover == true))
-                        {
-                            enemyRef.agent.stoppingDistance = 0;
-                            GoToCover();
-                        }
-                        else
-                        {
-                            direction.LookAtTarget();
-                            enemyShooter.Shoot();
-                        }
-
+                        currentAction = currentPlan.Dequeue();
+                        currentAction.PlanAction(this);
                     }
                     else
                     {
-                        selectCover = false;
-                        UpdatPath();
-                    }
-                }
-                else
-                {
-                    //enemyRef.agent.stoppingDistance = shootingDistance;
-                    UpdatPath();
-                    direction.LookAtTarget();
-                    if (inRange = Vector3.Distance(transform.position, player.transform.position) <= shootingDistance)
-                    {
-                        enemyShooter.Shoot();
+                        currentAction = null; // Whole plan finalized cleanly!
                     }
                 }
             }
             else
             {
-                UpdatPath();
+                // ==========================================
+                // PLANNING STEP
+                // ==========================================
+                Replan();
             }
-
-            Debug.Log(enemyRef.agent.pathEndPosition);
         }
-        
 
-
-        private void UpdatPath()
+        private void UpdateSensoryState()
         {
+            if (player == null) return;
 
-            if(Time.time >= pathUpdataDeadline)
+            float distanceToPlayer = Vector3.Distance(transform.position, player.transform.position);
+
+            if (distanceToPlayer <= viewDistance)
             {
-                
-                if (isPlayerNear())
-                {
-                    if (ramdomNext() && Vector3.Distance(transform.position, player.transform.position) <= shootingDistance && check)
-                    {
-                        float x = Random.Range(-2.0f, 2.0f);
-                        float z = Random.Range(-2.0f, 2.0f);
-                        enemyRef.agent.stoppingDistance = 0;
-                        Vector3 pos = new Vector3(transform.position.x + x, transform.position.y, transform.position.z + z);
-                        Debug.Log("Enemy Pos" + transform.position);
-                        Debug.Log("target RandomPos" + pos);
-                        enemyRef.agent.SetDestination(pos);
-                        check = false;
-                    }
-
-                    else if(check)
-                    {
-                        pathUpdataDeadline = Time.time + enemyRef.pathUpdateDelay;
-                        enemyRef.agent.SetDestination(player.transform.position);
-                        Debug.Log("target Player");
-                    }
-                }
-
-                else
-                { 
-                    enemyRef.agent.stoppingDistance = 0;
-                    enemyRef.agent.SetDestination(center.position);
-                    check = true;
-                    Debug.Log("target Center");
-                }
-
-                
-                
-                
-                //Debug.Log("Path Updata");
-                //Debug.Log(enemyRef.agent.destination);
-            }
-            if (Vector3.Distance(transform.position, enemyRef.agent.pathEndPosition) <= 1.5f)
-            {
-                Debug.Log("New End Pos");
-                check = true;
-            }
-        }
-
-        private void GoToCover()
-        {
-            if (coverDistance <= shootingDistance)
-            {
-                Debug.DrawRay(player.transform.position, -enemyDirection * 10f, Color.green);
-                
-                Debug.Log(targetCover.name);
-                enemyRef.agent.SetDestination(targetCover.position);
-                onCover = Vector3.Distance(enemyPosition, targetCover.position);
-                if (onCover <= 1)
-                {
-                    
-                    enemyRef.agent.SetDestination(targetCover.position);
-                    direction.LookAtTarget();
-                    enemyShooter.Shoot();
-                }
-            }
-        }
-
-        private void SelectCover()
-        {
-            ThisCover = coverList.UpdataNearestCover(player.transform.position);
-            coverPos = ThisCover.transform;
-            cover = ThisCover;
-            Debug.Log(coverPos.name);
-            
-            enemyDirection = player.transform.position - coverPos.position;
-            enemyDirection.Normalize();
-            coverMask = (enemyDirection * -1) + coverPos.position;
-
-            enemyPosition = transform.position;
-            targetCover = cover.UpdataNearestCover(coverMask);
-            Debug.Log("enemybrain" + targetCover.name);
-            coverDistance = Vector3.Distance(targetCover.position, player.transform.position);
-        }
-
-        private bool isPlayerNear()
-        {
-            if (Vector3.Distance(transform.position, player.transform.position) <= viewDistance)
-            { 
                 followTime = maxFollowTime;
-                seePlayer = true;
-                return true;
-                
             }
-            if (followTime > 0)
+            else if (followTime > 0)
             {
-                seePlayer = true;
-                return true;
-                
+                followTime -= Time.deltaTime;
             }
 
-            seePlayer = false;
-            return false;
-            
+            bool playerIsNear = (distanceToPlayer <= viewDistance || followTime > 0);
 
+            // Dynamically write updated environment variables into memory
+            WorldState["seePlayer"] = playerIsNear;
+            WorldState["inShootingRange"] = distanceToPlayer <= shootingDistance;
+            WorldState["useCoverConfig"] = useCover;
+            WorldState["playerDead"] = false;
+
+            // Combine proximity-to-cover and structural trigger indicators for safety status updates
+            bool distanceCheck = (targetCover != null) && (Vector3.Distance(transform.position, targetCover.position) <= 1.0f);
+            WorldState["inCover"] = distanceCheck || selectCover;
         }
 
-        private bool isSeePlayer()
+        private void Replan()
         {
-            Vector3 dir = player.transform.position - transform.position;
-            if(Mathf.Abs(Vector3.Angle(transform.forward, dir)) < 65)
+            CancelCurrentPlan();
+
+            // Ask the graph-search planner to evaluate our actions list, world state, and goals
+            Queue<GOAPAction> newPlan = planner.Plan(gameObject, availableActions, WorldState, Goals);
+
+            if (newPlan != null && newPlan.Count > 0)
             {
-                return true;
+                currentPlan = newPlan;
+                currentAction = currentPlan.Dequeue();
+                currentAction.PlanAction(this); // Trigger setup/target selections for the first action
+                Debug.Log($"GOAP: Formulated a new path with {currentPlan.Count + 1} steps starting with {currentAction.GetType().Name}");
             }
             else
             {
-                return false;
+                Debug.LogWarning("GOAP Planner was unable to map out a valid route to achieve desired target goals.");
             }
         }
 
-        private bool ramdomNext()
+        public void CancelCurrentPlan()
         {
-            int random = Random.Range(0, 100);
-            
-            if (random >= 50)
-            {
-                    return true;
-            }
-
-            return false;
+            if (currentAction != null) currentAction.ResetAction();
+            currentPlan.Clear();
+            currentAction = null;
         }
 
+        public void EvaluatedCoverSelection()
+        {
+            if (coverList == null || player == null) return;
 
+            Cover thisCover = coverList.UpdataNearestCover(player.transform.position);
+            if (thisCover == null) return;
+
+            Transform coverPos = thisCover.transform;
+            Vector3 enemyDirection = (player.transform.position - coverPos.position).normalized;
+            coverMask = (enemyDirection * -1f) + coverPos.position;
+
+            targetCover = thisCover.UpdataNearestCover(coverMask);
+        }
 
         private void OnDrawGizmos()
         {
-            Gizmos.DrawSphere(coverMask, 1);
+            Gizmos.color = Color.blue;
+            Gizmos.DrawSphere(coverMask, 0.5f);
         }
     }
 }
