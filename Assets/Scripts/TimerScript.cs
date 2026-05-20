@@ -21,7 +21,7 @@ public class TimerScript : MonoBehaviour
         {
             currentTime += Time.deltaTime;
 
-            Debug.Log("Current Time: " + currentTime);
+            //Debug.Log("Current Time: " + currentTime);
         }
 
         //print("time: " + currentTime);

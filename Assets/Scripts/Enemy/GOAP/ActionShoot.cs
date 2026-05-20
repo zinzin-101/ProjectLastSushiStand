@@ -25,6 +25,8 @@ namespace Enemy
             brain.direction.LookAtTarget();
             brain.enemyShooter.Shoot();
 
+            if (brain.IsDebugging) print("shooting");
+
             return false;
         }
 

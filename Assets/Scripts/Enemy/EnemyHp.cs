@@ -8,11 +8,12 @@ namespace Enemy
     public class EnemyHp : MonoBehaviour
     {
         [SerializeField] private int HP = 10;
+        public int InitHP { get; private set; }
         public int MaxHp => HP;
         [SerializeField] private GameObject enemy;
         void Start()
         {
-
+            InitHP = HP;
         }
 
         // Update is called once per frame

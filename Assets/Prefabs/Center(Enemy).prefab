@@ -230,6 +230,7 @@ MonoBehaviour:
   enemyRef: {fileID: 0}
   enemyShooter: {fileID: 0}
   direction: {fileID: 0}
+  enemyHp: {fileID: 0}
   coverList: {fileID: 0}
   center: {fileID: 3563782061046141242}
   shootingDistance: 15
@@ -237,10 +238,11 @@ MonoBehaviour:
   viewDistance: 60
   maxFollowTime: 5
   speedMovement: 15
-  useCover: 0
+  useCover: 1
   targetCover: {fileID: 0}
   coverMask: {x: 0, y: 0, z: 0}
   selectCover: 0
+  IsDebugging: 0
 --- !u!114 &7214189972100393673
 MonoBehaviour:
   m_ObjectHideFlags: 0

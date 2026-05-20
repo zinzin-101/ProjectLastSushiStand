@@ -11,6 +11,7 @@ namespace Enemy
         public EnemyRef enemyRef;
         public EnemyShooter enemyShooter;
         public EnemyDirection direction;
+        [SerializeField] private EnemyHp enemyHp;
         public ListCover coverList;
         public Transform center;
 
@@ -35,13 +36,16 @@ namespace Enemy
         private Queue<GOAPAction> currentPlan = new Queue<GOAPAction>();
         private GOAPAction currentAction;
 
-        // Explicit Real A* GOAP Planner Instance
         private GOAPPlanner planner = new GOAPPlanner();
+
+        // debugging
+        [SerializeField] public bool IsDebugging = false;
 
         private void Awake()
         {
             enemyRef = GetComponent<EnemyRef>();
             enemyShooter = GetComponentInChildren<EnemyShooter>();
+            enemyHp = GetComponentInChildren<EnemyHp>();
             direction = GetComponentInChildren<EnemyDirection>();
             coverList = FindAnyObjectByType<ListCover>();
 
@@ -57,6 +61,7 @@ namespace Enemy
             WorldState["inCover"] = false;
             WorldState["useCoverConfig"] = useCover;
             WorldState["playerDead"] = false;
+            WorldState["isHealthLow"] = false;
         }
 
         private void Start()
@@ -135,6 +140,7 @@ namespace Enemy
             WorldState["inShootingRange"] = distanceToPlayer <= shootingDistance;
             WorldState["useCoverConfig"] = useCover;
             WorldState["playerDead"] = false;
+            WorldState["isHealthLow"] = enemyHp.MaxHp < (enemyHp.InitHP / 2);
 
             // Combine proximity-to-cover and structural trigger indicators for safety status updates
             bool distanceCheck = (targetCover != null) && (Vector3.Distance(transform.position, targetCover.position) <= 1.0f);

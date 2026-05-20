@@ -27,6 +27,8 @@ namespace Enemy
             brain.enemyRef.agent.SetDestination(brain.player.transform.position);
             brain.direction.LookAtTarget();
 
+            if (brain.IsDebugging) print("moving to player");
+
             return Vector3.Distance(brain.transform.position, brain.player.transform.position) <= brain.shootingDistance;
         }
 
