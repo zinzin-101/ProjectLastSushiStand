@@ -72,6 +72,21 @@ namespace Enemy
             Goals.Add("playerDead", true);
         }
 
+        private void Update()
+        {
+            if (IsDebugging)
+            {
+                string debugString = "";
+                debugString += $"seePlayer: {WorldState["seePlayer"]}, ";
+                debugString += $"inShootingRange: {WorldState["inShootingRange"]}, ";
+                debugString += $"inCover: {WorldState["inCover"]}, ";
+                debugString += $"useCoverConfig: {WorldState["useCoverConfig"]}, ";
+                debugString += $"playerDead: {WorldState["playerDead"]}, ";
+                debugString += $"isHealthLow: {WorldState["isHealthLow"]}";
+                print(debugString);
+            }
+        }
+
         private void FixedUpdate()
         {
             UpdateSensoryState();
@@ -81,15 +96,11 @@ namespace Enemy
             // ==========================================
             if (currentAction != null)
             {
-                // Real-time verification check: Did a precondition change or break mid-action?
-                foreach (var pre in currentAction.Preconditions)
+                if (!currentAction.IsValid(this))
                 {
-                    if (WorldState.ContainsKey(pre.Key) && WorldState[pre.Key] != pre.Value)
-                    {
-                        Debug.LogWarning($"Precondition '{pre.Key}' broke for {currentAction.GetType().Name}! Dropping plan to recalculate.");
-                        CancelCurrentPlan();
-                        return;
-                    }
+                    print($"{currentAction.GetType().Name} became invalid mid-execution! Forcing Replan.");
+                    CancelCurrentPlan();
+                    return;
                 }
 
                 // Execute current action chunk. Returns true when action successfully concludes.
@@ -130,29 +141,28 @@ namespace Enemy
             }
             else if (followTime > 0)
             {
-                followTime -= Time.deltaTime;
+                followTime -= Time.fixedDeltaTime;
             }
 
             bool playerIsNear = (distanceToPlayer <= viewDistance || followTime > 0);
 
-            // Dynamically write updated environment variables into memory
             WorldState["seePlayer"] = playerIsNear;
             WorldState["inShootingRange"] = distanceToPlayer <= shootingDistance;
             WorldState["useCoverConfig"] = useCover;
             WorldState["playerDead"] = false;
-            WorldState["isHealthLow"] = enemyHp.MaxHp < (enemyHp.InitHP / 2);
 
-            // Combine proximity-to-cover and structural trigger indicators for safety status updates
+            WorldState["isHealthLow"] = enemyHp != null && (enemyHp.MaxHp < (enemyHp.InitHP / 2));
+
             bool distanceCheck = (targetCover != null) && (Vector3.Distance(transform.position, targetCover.position) <= 1.0f);
             WorldState["inCover"] = distanceCheck || selectCover;
         }
 
         private void Replan()
         {
-            CancelCurrentPlan();
+            //CancelCurrentPlan();
 
             // Ask the graph-search planner to evaluate our actions list, world state, and goals
-            Queue<GOAPAction> newPlan = planner.Plan(gameObject, availableActions, WorldState, Goals);
+            Queue<GOAPAction> newPlan = planner.Plan(this, availableActions, WorldState, Goals);
 
             if (newPlan != null && newPlan.Count > 0)
             {

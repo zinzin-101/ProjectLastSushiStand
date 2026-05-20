@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Enemy
 {
-    public class coverMask : MonoBehaviour // Capitalized class name to follow standard C# conventions
+    public class coverMask : MonoBehaviour 
     {
         public bool occupied = false;
         private GameObject occupyingEnemy;

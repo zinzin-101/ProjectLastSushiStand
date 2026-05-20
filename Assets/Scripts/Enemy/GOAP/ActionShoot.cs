@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Enemy
@@ -9,13 +10,12 @@ namespace Enemy
             Preconditions.Add("inShootingRange", true);
             Effects.Add("playerDead", true);
 
-            cost = 3f; // Slightly higher base weight unless tactical alternatives (Cover) are exhausted
+            cost = 3f;
         }
 
         public override bool IsValid(EnemyBrain brain)
         {
-            bool coverConditionsMet = !brain.useCover || brain.WorldState["inCover"];
-            return brain.WorldState["inShootingRange"] && coverConditionsMet;
+            return brain.WorldState["inShootingRange"];
         }
 
         public override void PlanAction(EnemyBrain brain) { }
@@ -27,9 +27,16 @@ namespace Enemy
 
             if (brain.IsDebugging) print("shooting");
 
-            return false;
+            return !brain.WorldState["inShootingRange"];
         }
 
         public override void ResetAction() { }
+
+        public override float GetCost(EnemyBrain brain, Dictionary<string, bool> simulatedState)
+        {
+            if (!brain.useCover) return 3f;
+            bool willBeInCover = simulatedState.ContainsKey("inCover") && simulatedState["inCover"];
+            return willBeInCover ? 2f : 50f;
+        }
     }
 }

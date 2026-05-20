@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 
 namespace Enemy
 {
@@ -21,8 +22,10 @@ namespace Enemy
             }
         }
 
-        public Queue<GOAPAction> Plan(GameObject agent, List<GOAPAction> availableActions, Dictionary<string, bool> worldState, Dictionary<string, bool> goal)
+        public Queue<GOAPAction> Plan(EnemyBrain agent, List<GOAPAction> availableActions, Dictionary<string, bool> worldState, Dictionary<string, bool> goal)
         {
+            //UnityEngine.MonoBehaviour.print("planning enter");
+
             List<Node> openList = new List<Node>();
             Node root = new Node(null, 0, worldState, null);
             openList.Add(root);
@@ -38,6 +41,7 @@ namespace Enemy
 
                 if (InState(goal, current.state))
                 {
+                    //UnityEngine.MonoBehaviour.print("adding node");
                     successNodes.Add(current);
                     break;
                 }
@@ -52,13 +56,15 @@ namespace Enemy
                             newState[effect.Key] = effect.Value;
                         }
 
-                        Node nextNode = new Node(current, current.runningCost + action.cost, newState, action);
+                        Node nextNode = new Node(current, current.runningCost + action.GetCost(agent, current.state), newState, action);
                         openList.Add(nextNode);
                     }
                 }
             }
 
             if (successNodes.Count == 0) return null;
+
+            //UnityEngine.MonoBehaviour.print("success node != 0");
 
             Node cheapestNode = successNodes[0];
             List<GOAPAction> resultPath = new List<GOAPAction>();
@@ -72,6 +78,7 @@ namespace Enemy
                 cheapestNode = cheapestNode.parent;
             }
 
+            //UnityEngine.MonoBehaviour.print("valid queue");
             return new Queue<GOAPAction>(resultPath);
         }
 

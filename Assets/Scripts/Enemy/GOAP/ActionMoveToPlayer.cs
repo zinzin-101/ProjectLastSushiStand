@@ -16,14 +16,14 @@ namespace Enemy
 
         public override bool IsValid(EnemyBrain brain)
         {
-            return brain.WorldState["seePlayer"] && !brain.WorldState["inShootingRange"];
+            return brain.WorldState["seePlayer"] == true && brain.WorldState["inShootingRange"] == false;
         }
 
         public override void PlanAction(EnemyBrain brain) { }
 
         public override bool Execute(EnemyBrain brain)
         {
-            brain.enemyRef.agent.stoppingDistance = brain.shootingDistance;
+            brain.enemyRef.agent.stoppingDistance = brain.shootingDistance * 0.9f;
             brain.enemyRef.agent.SetDestination(brain.player.transform.position);
             brain.direction.LookAtTarget();
 

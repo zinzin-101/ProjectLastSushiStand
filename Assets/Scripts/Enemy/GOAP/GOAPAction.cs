@@ -13,4 +13,6 @@ public abstract class GOAPAction : MonoBehaviour
     public abstract bool IsValid(EnemyBrain brain);
     public abstract bool Execute(EnemyBrain brain);
     public abstract void ResetAction();
+
+    public virtual float GetCost(EnemyBrain brain, Dictionary<string, bool> simulatedState) => cost;
 }
