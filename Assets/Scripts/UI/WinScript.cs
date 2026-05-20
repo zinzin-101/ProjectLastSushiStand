@@ -10,12 +10,15 @@ public class WinScript : MonoBehaviour
 
     [SerializeField] GameObject RestartPanel;
     [SerializeField] GameObject crosshair;
+    [SerializeField] TMP_Text timerText;
+    [SerializeField] TMP_Text winTimerText;
 
     public void Active()
     {
         Time.timeScale = 0.0f;
         RestartPanel.SetActive(true);
         crosshair.SetActive(false);
+        winTimerText.text = timerText.text;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 

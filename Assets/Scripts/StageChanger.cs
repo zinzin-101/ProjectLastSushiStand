@@ -13,16 +13,23 @@ public class StageChanger : MonoBehaviour
         sceneIndexManager = FindObjectOfType<SceneIndexManager>();
         gameManager = FindObjectOfType<GameManager>();
     }
+
+    private void LateUpdate()
+    {
+        if (gameManager.WinCheck)
+        {
+            int lastSceneIndex = sceneIndexManager.GetLastSceneIndex();
+            int nextSceneIndex = SceneManager.GetActiveScene().buildIndex;
+            sceneIndexManager.SetLastSceneIndex(nextSceneIndex);
+        }
+
+    }
+
     void OnTriggerEnter(Collider col)
     {
         if (col.gameObject.TryGetComponent(out PlayerMovement plrScript))
         {
-            gameManager.WinCheck = true;
-            int lastSceneIndex = sceneIndexManager.GetLastSceneIndex();
-            int nextSceneIndex = SceneManager.GetActiveScene().buildIndex;
-            sceneIndexManager.SetLastSceneIndex(nextSceneIndex);
-
-            
+            gameManager.WinCheck = true;            
         }
     }
 }

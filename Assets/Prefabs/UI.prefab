@@ -1084,6 +1084,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   RestartPanel: {fileID: 8093660509909292457}
   crosshair: {fileID: 351499944424977151}
+  timerText: {fileID: 3107828532380869804}
+  winTimerText: {fileID: 548964544678565924}
 --- !u!1 &3253374713087518129
 GameObject:
   m_ObjectHideFlags: 0
