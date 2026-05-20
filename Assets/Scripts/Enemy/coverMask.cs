@@ -14,7 +14,8 @@ namespace Enemy
         {
             if (occupyingEnemy == null && other.CompareTag("Enemy"))
             {
-                EnemyBrain brain = other.GetComponent<EnemyBrain>();
+                //EnemyBrain brain = other.GetComponent<EnemyBrain>();
+                EnemyBrain brain = other.GetComponentInParent<EnemyBrain>();
                 if (brain != null)
                 {
                     occupied = true;

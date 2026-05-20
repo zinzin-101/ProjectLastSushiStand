@@ -21,12 +21,13 @@ public class PlayerStatus : MonoBehaviour
         sceneIndexManager.SetLastSceneIndex(nextSceneIndex);
 
         ui = FindFirstObjectByType<UIScript>();
+
+        isPlayerAlive = true;
     }
+
 
     void Start()
     {
-        isPlayerAlive = true;
-
         playerHealth = maxPlayerHealth;
     }
 

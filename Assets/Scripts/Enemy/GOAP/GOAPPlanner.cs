@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering.PostProcessing;
 
@@ -31,6 +32,7 @@ namespace Enemy
             openList.Add(root);
 
             List<Node> successNodes = new List<Node>();
+            HashSet<string> visited = new HashSet<string>();
 
             while (openList.Count > 0)
             {
@@ -38,6 +40,10 @@ namespace Enemy
                 openList.Sort((x, y) => x.runningCost.CompareTo(y.runningCost));
                 Node current = openList[0];
                 openList.RemoveAt(0);
+
+                string stateKey = string.Join(",", current.state.Select(kv => $"{kv.Key}={kv.Value}"));
+                if (visited.Contains(stateKey)) continue;
+                visited.Add(stateKey);
 
                 if (InState(goal, current.state))
                 {

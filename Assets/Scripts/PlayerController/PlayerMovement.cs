@@ -204,7 +204,7 @@ public class PlayerMovement : MonoBehaviour
         //print("triggered");
         //speed *= controller.velocity.magnitude / speed;
 
-        if (hit.gameObject.layer != groundLayer && !isWallRunning)
+        if (((1 << hit.gameObject.layer) & groundLayer) == 0 && !isWallRunning)
         {
             //float angle = Vector3.Angle(controller.velocity, hit.normal);
 
@@ -474,6 +474,8 @@ public class PlayerMovement : MonoBehaviour
             movement.z += input.z * wallJumpBoost;
             movement += wallNormal * 2.5f;
 
+            transform.position += wallNormal.normalized * 0.1f;
+
             if (wallrunTimer - wallrunTimerLeft <= wallJumpBoostWindow)
             {
                 if (speed > 25f)
@@ -503,7 +505,7 @@ public class PlayerMovement : MonoBehaviour
             Vector3 currentMovingDirection = new Vector3(velocityVec.x, 0f, velocityVec.z);
             float angleChange = Vector3.Angle(input, currentMovingDirection);
             float jumpSpeed = sprintSpeed * 0.5f;
-            if (angleChange > 185f)
+            if (angleChange > 150f)
             {
                 movement.x = input.x * jumpSpeed;
                 movement.z = input.z * jumpSpeed;
@@ -667,7 +669,7 @@ public class PlayerMovement : MonoBehaviour
         startPos.y += deltaDistance;
         for (int i = 0; i < 50;  i++)
         {
-            bool check = Physics.Raycast(startPos, Vector3.forward, 0.7f, groundLayer) || Physics.Raycast(startPos, Vector3.forward, 0.7f, wallLayer);
+            bool check = Physics.Raycast(startPos, transform.forward, 0.7f, groundLayer) || Physics.Raycast(startPos, transform.forward, 0.7f, wallLayer);
             if (check)
             {
                 below = true;
@@ -675,7 +677,7 @@ public class PlayerMovement : MonoBehaviour
             }
             startPos.y += deltaDistance;
         }
-        bool canVault = below && !Physics.Raycast(frontCheckAbove.position, Vector3.forward, 0.7f);
+        bool canVault = below && !Physics.Raycast(frontCheckAbove.position, transform.forward, 0.7f);
         float angle = Vector3.Angle(input, transform.forward);
 
         if (canVault && angle <= 45f && !grounded && !isCrouching && ((Mathf.Abs(input.z) > 0.5f || Mathf.Abs(input.x) > 0.5f)))
@@ -709,6 +711,7 @@ public class PlayerMovement : MonoBehaviour
 
         float delta = totalAngle / number_of_rays;
 
+        onWall = false;
         for (int i = 0; i < number_of_rays; i++)
         {
             Vector3 dir = Quaternion.Euler(0, i * delta, 0) * -transform.forward;

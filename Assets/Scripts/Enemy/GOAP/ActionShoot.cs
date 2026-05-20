@@ -27,6 +27,8 @@ namespace Enemy
 
             if (brain.IsDebugging) print("shooting");
 
+            if (brain.useCover)
+                return !brain.WorldState["inCover"];
             return !brain.WorldState["inShootingRange"];
         }
 

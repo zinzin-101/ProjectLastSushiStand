@@ -37,8 +37,9 @@ namespace Enemy
                 }
                 
             }
-            
-            Debug.Log(name+"cover" + nearestCover.name);
+
+            if (nearestCover != null)
+                Debug.Log(name + "cover" + nearestCover.name);
             return nearestCover;
         }
 

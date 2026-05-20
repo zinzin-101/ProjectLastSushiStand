@@ -8,6 +8,7 @@ namespace Enemy
     {
         [Header("References")]
         public GameObject player;
+        private PlayerStatus playerStat;
         public EnemyRef enemyRef;
         public EnemyShooter enemyShooter;
         public EnemyDirection direction;
@@ -51,6 +52,7 @@ namespace Enemy
 
             PlayerMovement playerScript = FindFirstObjectByType<PlayerMovement>();
             if (playerScript != null) player = playerScript.gameObject;
+            playerStat = player.GetComponent<PlayerStatus>();
 
             // Automatically look for all GOAP action components configured on this GameObject
             availableActions.AddRange(GetComponents<GOAPAction>());
@@ -149,11 +151,11 @@ namespace Enemy
             WorldState["seePlayer"] = playerIsNear;
             WorldState["inShootingRange"] = distanceToPlayer <= shootingDistance;
             WorldState["useCoverConfig"] = useCover;
-            WorldState["playerDead"] = false;
+            WorldState["playerDead"] = !playerStat.IsPlayerAlive;
 
             WorldState["isHealthLow"] = enemyHp != null && (enemyHp.MaxHp < (enemyHp.InitHP / 2));
 
-            bool distanceCheck = (targetCover != null) && (Vector3.Distance(transform.position, targetCover.position) <= 1.0f);
+            bool distanceCheck = (targetCover != null) && (Vector3.Distance(transform.position, targetCover.position) <= 1.1f);
             WorldState["inCover"] = distanceCheck || selectCover;
         }
 
@@ -187,15 +189,9 @@ namespace Enemy
         public void EvaluatedCoverSelection()
         {
             if (coverList == null || player == null) return;
-
-            Cover thisCover = coverList.UpdataNearestCover(player.transform.position);
+            Cover thisCover = coverList.UpdataNearestCover(transform.position);
             if (thisCover == null) return;
-
-            Transform coverPos = thisCover.transform;
-            Vector3 enemyDirection = (player.transform.position - coverPos.position).normalized;
-            coverMask = (enemyDirection * -1f) + coverPos.position;
-
-            targetCover = thisCover.UpdataNearestCover(coverMask);
+            targetCover = thisCover.UpdataNearestCover(transform.position);
         }
 
         private void OnDrawGizmos()
