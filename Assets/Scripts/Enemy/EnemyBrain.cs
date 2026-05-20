@@ -13,6 +13,7 @@ namespace Enemy
         public EnemyShooter enemyShooter;
         public EnemyDirection direction;
         [SerializeField] private EnemyHp enemyHp;
+        public EnemyHp EnemyHP => enemyHp;
         public ListCover coverList;
         public Transform center;
 
@@ -93,9 +94,6 @@ namespace Enemy
         {
             UpdateSensoryState();
 
-            // ==========================================
-            // EXECUTION STEP
-            // ==========================================
             if (currentAction != null)
             {
                 if (!currentAction.IsValid(this))
@@ -105,12 +103,10 @@ namespace Enemy
                     return;
                 }
 
-                // Execute current action chunk. Returns true when action successfully concludes.
                 if (currentAction.Execute(this))
                 {
                     currentAction.ResetAction();
 
-                    // Pull up next action if steps remain in the sequence chain
                     if (currentPlan.Count > 0)
                     {
                         currentAction = currentPlan.Dequeue();
@@ -118,15 +114,12 @@ namespace Enemy
                     }
                     else
                     {
-                        currentAction = null; // Whole plan finalized cleanly!
+                        currentAction = null;
                     }
                 }
             }
             else
             {
-                // ==========================================
-                // PLANNING STEP
-                // ==========================================
                 Replan();
             }
         }
@@ -134,6 +127,27 @@ namespace Enemy
         private void UpdateSensoryState()
         {
             if (player == null) return;
+
+            bool wasHealthLow = WorldState["isHealthLow"];
+            WorldState["isHealthLow"] = enemyHp != null && (enemyHp.MaxHp < (enemyHp.InitHP / 2));
+
+            // Dynamic Goal Re-assignment
+            if (WorldState["isHealthLow"] && !wasHealthLow)
+            {
+                // Swap motivation from killing to surviving/escaping
+                Goals.Clear();
+                Goals.Add("seePlayer", false);
+
+                // Force a replan so the agent abandons its current attack run
+                CancelCurrentPlan();
+            }
+            else if (!WorldState["isHealthLow"] && wasHealthLow)
+            {
+                // If healed, go back to attacking
+                Goals.Clear();
+                Goals.Add("playerDead", true);
+                CancelCurrentPlan();
+            }
 
             float distanceToPlayer = Vector3.Distance(transform.position, player.transform.position);
 
@@ -161,21 +175,18 @@ namespace Enemy
 
         private void Replan()
         {
-            //CancelCurrentPlan();
-
-            // Ask the graph-search planner to evaluate our actions list, world state, and goals
             Queue<GOAPAction> newPlan = planner.Plan(this, availableActions, WorldState, Goals);
 
             if (newPlan != null && newPlan.Count > 0)
             {
                 currentPlan = newPlan;
                 currentAction = currentPlan.Dequeue();
-                currentAction.PlanAction(this); // Trigger setup/target selections for the first action
-                Debug.Log($"GOAP: Formulated a new path with {currentPlan.Count + 1} steps starting with {currentAction.GetType().Name}");
+                currentAction.PlanAction(this);
+                print($"goap path with {currentPlan.Count + 1} steps starting with {currentAction.GetType().Name}");
             }
             else
             {
-                Debug.LogWarning("GOAP Planner was unable to map out a valid route to achieve desired target goals.");
+                print("no valid goap path");
             }
         }
 

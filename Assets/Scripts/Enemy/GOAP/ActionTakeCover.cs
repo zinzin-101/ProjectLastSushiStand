@@ -20,8 +20,7 @@ namespace Enemy
 
         public override bool IsValid(EnemyBrain brain)
         {
-            return brain.useCover && brain.WorldState["seePlayer"] && 
-                Vector3.Distance(brain.transform.position, brain.player.transform.position) >= brain.shootingDistance;
+            return brain.useCover && brain.WorldState["seePlayer"];
         }
 
         public override void PlanAction(EnemyBrain brain)
@@ -38,6 +37,7 @@ namespace Enemy
             }
 
             brain.enemyRef.agent.stoppingDistance = 0f;
+            brain.enemyRef.agent.speed = brain.speedMovement * 10.0f;
             brain.enemyRef.agent.SetDestination(brain.targetCover.position);
 
             if (brain.IsDebugging) print("taking cover at: " + brain.targetCover.name);
