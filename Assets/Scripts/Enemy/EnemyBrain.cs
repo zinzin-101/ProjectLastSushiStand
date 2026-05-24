@@ -131,19 +131,14 @@ namespace Enemy
             bool wasHealthLow = WorldState["isHealthLow"];
             WorldState["isHealthLow"] = enemyHp != null && (enemyHp.MaxHp < (enemyHp.InitHP / 2));
 
-            // Dynamic Goal Re-assignment
             if (WorldState["isHealthLow"] && !wasHealthLow)
             {
-                // Swap motivation from killing to surviving/escaping
                 Goals.Clear();
                 Goals.Add("seePlayer", false);
-
-                // Force a replan so the agent abandons its current attack run
                 CancelCurrentPlan();
             }
             else if (!WorldState["isHealthLow"] && wasHealthLow)
             {
-                // If healed, go back to attacking
                 Goals.Clear();
                 Goals.Add("playerDead", true);
                 CancelCurrentPlan();

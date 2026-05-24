@@ -79,7 +79,7 @@ namespace Enemy
             {
                 if (cheapestNode.action != null)
                 {
-                    resultPath.Insert(0, cheapestNode.action); // Insert at beginning to reverse order
+                    resultPath.Insert(0, cheapestNode.action);
                 }
                 cheapestNode = cheapestNode.parent;
             }
